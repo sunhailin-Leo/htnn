@@ -462,8 +462,8 @@ jobs:
           ./api-module-test-cover-go1.24-dev/cover_integration.out,
           ./types-module-test-cover-go1.22/cover.out,
           ./plugins-unit-test-cover-go1.22/cover.out,
-          ./plugins-integration-test-cover-go1.22/cover.out,
-          ./plugins-integration-test-cover-go1.25-1.40/cover.out,
+          ./plugins-integration-test-cover-go1.22/tests/integration/cover.out,
+          ./plugins-integration-test-cover-go1.25-1.40/tests/integration/cover.out,
           ./controller-test-cover-go1.22/cover.out
         token: ${{ secrets.CODECOV_TOKEN }}
         verbose: true
