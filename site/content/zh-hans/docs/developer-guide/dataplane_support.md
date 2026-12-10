@@ -32,6 +32,7 @@ require (
 |------|----------------------------|--------------|
 | dev  | envoydev                   | 1.24.6       |
 | 1.39（仅外部） | envoy1.39          | 1.25         |
+| 1.40（仅外部） | envoy1.40          | 1.25         |
 | 1.38 | envoy1.38                  | 1.24.6       |
 | 1.37 | envoy1.37                  | 1.24.6       |
 | 1.36 | envoy1.36                  | 1.22         |
@@ -67,5 +68,7 @@ CGO_ENABLED=1 go build -tags so,envoy1.39 --buildmode=c-shared ...
 ```
 
 SDK 与 `envoyproxy/envoy:contrib-v1.39.0` 运行时镜像必须使用相同 Envoy patch 版本。加载失败时，请检查 Go 版本、replace 指令、build tag、架构、builder glibc 版本和 Envoy 启动日志。
+
+外部 Envoy 1.40 数据面使用 `envoy1.40` 构建标签和 Go 1.25。CI 使用 SDK `v1.40.2` 和 `envoyproxy/envoy:contrib-v1.40.2` 镜像。请在 glibc 兼容的 Linux 环境中按运行时架构构建共享库。在 HTNN 仓库根目录运行 `./patch/switch-envoy-go-version.sh 1.40.2` 切换 SDK，再运行 `ENVOY_API_VERSION=1.40 make -C plugins build-so-local`。
 
 如果在旧的 Envoy 上执行只有最新 Envoy 才存在的接口，会执行到这套兼容层提供的虚假接口，输出错误日志并返回空值。

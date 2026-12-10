@@ -70,6 +70,9 @@ jobs:
             envoy_version: dev
           - go_version: '1.23'
             envoy_version: dev
+        include:
+          - go_version: '1.25'
+            envoy_version: '1.40'
     env:
       ENVOY_API_VERSION: ${{ matrix.envoy_version }}
       # patch version should not contain API breaking changes, so we just pick the first one
@@ -85,6 +88,11 @@ jobs:
       with:
         go-version: ${{ matrix.go_version }}
         cache-dependency-path: "**/*.sum"
+
+    - name: Test switching Envoy SDK versions
+      if: ${{ matrix.envoy_version == '1.40' }}
+      working-directory: .
+      run: bash patch/switch-envoy-go-version_test.sh
 
     - name: Choose the Envoy API
       run: |
@@ -118,6 +126,11 @@ jobs:
           echo BUILD_IMAGE=htnn-go1.25-jammy:local >> $GITHUB_ENV
           echo PROXY_IMAGE=envoyproxy/envoy@sha256:bb61b7531b9f53ef497e039166d36f318ed50bf9af889896673b0ac494d08b3a >> $GITHUB_ENV
         fi
+        if [[ $ENVOY_API_VERSION == 1.40 ]]; then
+          FULL_ENVOY_VERSION=1.40.2
+          echo BUILD_IMAGE=htnn-go1.25-jammy:local >> $GITHUB_ENV
+          echo PROXY_IMAGE=envoyproxy/envoy:contrib-v${FULL_ENVOY_VERSION} >> $GITHUB_ENV
+        fi
         if [[ $ENVOY_API_VERSION == dev ]]; then
           # update this once there are more breaking changes
           FULL_ENVOY_VERSION=1.38.0
@@ -129,20 +142,20 @@ jobs:
         ./patch/switch-envoy-go-version.sh ${FULL_ENVOY_VERSION}
         popd
 
-    - name: Build the Envoy 1.39 Go builder
-      if: ${{ matrix.envoy_version == 1.39 }}
+    - name: Build the Go 1.25 Envoy builder
+      if: ${{ matrix.envoy_version == 1.39 || matrix.envoy_version == '1.40' }}
       run: |
         docker build --platform linux/amd64 --build-arg TARGETARCH=amd64 \
           -t htnn-go1.25-jammy:local -f ../tools/Dockerfile.go1.25-jammy ..
         docker run --rm htnn-go1.25-jammy:local go version
 
-    - name: Record the Envoy 1.39 dependency and image inputs
-      if: ${{ matrix.envoy_version == 1.39 }}
+    - name: Record the Envoy dependency and image inputs
+      if: ${{ matrix.envoy_version == 1.39 || matrix.envoy_version == '1.40' }}
       run: |
-        go list -m all | tee envoy-1.39-modules.txt
+        go list -m all | tee "envoy-${ENVOY_API_VERSION}-modules.txt"
         docker pull "${PROXY_IMAGE}"
-        docker image inspect "${BUILD_IMAGE}" --format '{{json .Id}}' | tee envoy-1.39-builder-image.txt
-        docker image inspect "${PROXY_IMAGE}" --format '{{json .RepoDigests}}' | tee envoy-1.39-runtime-image.txt
+        docker image inspect "${BUILD_IMAGE}" --format '{{json .Id}}' | tee "envoy-${ENVOY_API_VERSION}-builder-image.txt"
+        docker image inspect "${PROXY_IMAGE}" --format '{{json .RepoDigests}}' | tee "envoy-${ENVOY_API_VERSION}-runtime-image.txt"
 
     - name: Unit test
       run: make unit-test
@@ -154,9 +167,9 @@ jobs:
     - name: Build
       run: make build-test-so
 
-    - name: Inspect the Envoy 1.39 shared library
-      if: ${{ matrix.envoy_version == 1.39 }}
-      run: readelf --version-info tests/integration/libgolang.so | tee envoy-1.39-libgolang-elf.txt
+    - name: Inspect the Envoy shared library
+      if: ${{ matrix.envoy_version == 1.39 || matrix.envoy_version == '1.40' }}
+      run: readelf --version-info tests/integration/libgolang.so | tee "envoy-${ENVOY_API_VERSION}-libgolang-elf.txt"
     - name: Integration test
       run: make integration-test
     - name: Upload logs
@@ -179,7 +192,7 @@ jobs:
         path: |
           ./api/cover.out
           ./api/cover_integration.out
-          ./api/envoy-1.39-*.txt
+          ./api/envoy-1.*-*.txt
 
     - name: Make sure the benchmark is runnable
       run: |
@@ -278,7 +291,14 @@ jobs:
         include:
           - go_version: '1.25'
             envoy_version: '1.39'
+            envoy_sdk_version: '1.39.0'
+            envoy_image: envoyproxy/envoy@sha256:bb61b7531b9f53ef497e039166d36f318ed50bf9af889896673b0ac494d08b3a
             artifact_suffix: '-1.39'
+          - go_version: '1.25'
+            envoy_version: '1.40'
+            envoy_sdk_version: '1.40.2'
+            envoy_image: envoyproxy/envoy:contrib-v1.40.2
+            artifact_suffix: '-1.40'
     env:
       ENVOY_API_VERSION: ${{ matrix.envoy_version || '1.32' }}
       # to test the custom port feature
@@ -298,27 +318,31 @@ jobs:
         cache-dependency-path: "**/*.sum"
 
     - name: Choose the Envoy API
-      if: ${{ matrix.envoy_version == '1.39' }}
+      if: ${{ matrix.envoy_sdk_version }}
+      env:
+        FULL_ENVOY_VERSION: ${{ matrix.envoy_sdk_version }}
       run: |
         pushd ..
-        ./patch/switch-envoy-go-version.sh 1.39.0
+        ./patch/switch-envoy-go-version.sh "${FULL_ENVOY_VERSION}"
         popd
 
-    - name: Build the Envoy 1.39 Go builder
-      if: ${{ matrix.envoy_version == '1.39' }}
+    - name: Build the Go 1.25 Envoy builder
+      if: ${{ matrix.envoy_sdk_version }}
+      env:
+        ENVOY_IMAGE: ${{ matrix.envoy_image }}
       run: |
         docker build --platform linux/amd64 --build-arg TARGETARCH=amd64 \
           -t htnn-go1.25-jammy:local -f ../tools/Dockerfile.go1.25-jammy ..
         echo BUILD_IMAGE=htnn-go1.25-jammy:local >> "$GITHUB_ENV"
-        echo PROXY_IMAGE=envoyproxy/envoy@sha256:bb61b7531b9f53ef497e039166d36f318ed50bf9af889896673b0ac494d08b3a >> "$GITHUB_ENV"
+        echo "PROXY_IMAGE=${ENVOY_IMAGE}" >> "$GITHUB_ENV"
 
-    - name: Record the Envoy 1.39 dependency and image inputs
-      if: ${{ matrix.envoy_version == '1.39' }}
+    - name: Record the Envoy dependency and image inputs
+      if: ${{ matrix.envoy_sdk_version }}
       run: |
-        go list -m all | tee envoy-1.39-modules.txt
+        go list -m all | tee "envoy-${ENVOY_API_VERSION}-modules.txt"
         docker pull "${PROXY_IMAGE}"
-        docker image inspect "${BUILD_IMAGE}" --format '{{json .Id}}' | tee envoy-1.39-builder-image.txt
-        docker image inspect "${PROXY_IMAGE}" --format '{{json .RepoDigests}}' | tee envoy-1.39-runtime-image.txt
+        docker image inspect "${BUILD_IMAGE}" --format '{{json .Id}}' | tee "envoy-${ENVOY_API_VERSION}-builder-image.txt"
+        docker image inspect "${PROXY_IMAGE}" --format '{{json .RepoDigests}}' | tee "envoy-${ENVOY_API_VERSION}-runtime-image.txt"
 
     - name: Set up services
       run: |
@@ -327,9 +351,9 @@ jobs:
     - name: Build
       run: make build-test-so
 
-    - name: Inspect the Envoy 1.39 shared library
-      if: ${{ matrix.envoy_version == '1.39' }}
-      run: readelf --version-info tests/integration/libgolang.so | tee envoy-1.39-libgolang-elf.txt
+    - name: Inspect the Envoy shared library
+      if: ${{ matrix.envoy_sdk_version }}
+      run: readelf --version-info tests/integration/libgolang.so | tee "envoy-${ENVOY_API_VERSION}-libgolang-elf.txt"
 
     - name: Test
       run: make integration-test
@@ -351,7 +375,7 @@ jobs:
         name: plugins-integration-test-cover-go${{ matrix.go_version }}${{ matrix.artifact_suffix || '' }}
         path: |
           plugins/tests/integration/cover.out
-          plugins/envoy-1.39-*.txt
+          plugins/envoy-1.*-*.txt
 
   controller-test:
     timeout-minutes: 10
@@ -432,11 +456,14 @@ jobs:
           ./api-module-test-cover-go1.25-1.38/cover_integration.out,
           ./api-module-test-cover-go1.25-1.39/cover.out,
           ./api-module-test-cover-go1.25-1.39/cover_integration.out,
+          ./api-module-test-cover-go1.25-1.40/cover.out,
+          ./api-module-test-cover-go1.25-1.40/cover_integration.out,
           ./api-module-test-cover-go1.24-dev/cover.out,
           ./api-module-test-cover-go1.24-dev/cover_integration.out,
           ./types-module-test-cover-go1.22/cover.out,
           ./plugins-unit-test-cover-go1.22/cover.out,
           ./plugins-integration-test-cover-go1.22/cover.out,
+          ./plugins-integration-test-cover-go1.25-1.40/cover.out,
           ./controller-test-cover-go1.22/cover.out
         token: ${{ secrets.CODECOV_TOKEN }}
         verbose: true

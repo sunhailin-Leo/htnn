@@ -29,12 +29,7 @@ if [[ ! "$envoy_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 
-if [[ "$envoy_version" =~ ^1\.(35|36|37|38|39)\.[0-9]+$ ]]; then
-    # Envoy 1.35+ selects a compatible build-tag implementation.
-    :
-fi
-
-if [[ ! "$envoy_version" =~ ^1\.(29|31|32|33|35|36|37|38|39)\.[0-9]+$ ]]; then
+if [[ ! "$envoy_version" =~ ^1\.(29|31|32|33|35|36|37|38|39|40)\.[0-9]+$ ]]; then
     echo "Unsupported envoy version $envoy_version"
     exit 1
 fi
@@ -97,7 +92,7 @@ set_envoy_replace plugins/go.mod
 # Envoy 1.37+ depends on go-control-plane/envoy submodule (split from the monolithic
 # go-control-plane). The contrib/ directory (v3alpha packages) moved to its own submodule:
 # go-control-plane/contrib. We require it explicitly so the v3alpha imports resolve.
-if [[ "$envoy_version" =~ ^1\.(3[7-9]|[4-9]) ]] || [[ "$envoy_version" =~ ^0\.0\.0 ]]; then
+if [[ "$envoy_version" =~ ^1\.(3[7-9]|40)\. ]]; then
     require_if_missing "require github.com/envoyproxy/go-control-plane/contrib v1.36.0" api/go.mod
     require_if_missing "require github.com/envoyproxy/go-control-plane/contrib v1.36.0" plugins/go.mod
 else

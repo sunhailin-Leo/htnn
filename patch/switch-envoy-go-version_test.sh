@@ -17,13 +17,16 @@ cp "$repo_root/patch/switch-envoy-go-version.sh" "$work_dir/patch/"
 
 pushd "$work_dir" >/dev/null
 ./patch/switch-envoy-go-version.sh 1.38.0
-./patch/switch-envoy-go-version.sh 1.39.0
-./patch/switch-envoy-go-version.sh 1.39.0
 
-for go_mod in api/go.mod plugins/go.mod; do
-    test "$(grep -c '^replace github.com/envoyproxy/envoy ' "$go_mod")" -eq 1
-    grep -qx 'replace github.com/envoyproxy/envoy => github.com/envoyproxy/envoy v1.39.0' "$go_mod"
-    grep -qx 'require github.com/envoyproxy/go-control-plane/contrib v1.36.0' "$go_mod"
+for envoy_version in 1.39.0 1.40.0 1.40.2; do
+    ./patch/switch-envoy-go-version.sh "$envoy_version"
+    ./patch/switch-envoy-go-version.sh "$envoy_version"
+
+    for go_mod in api/go.mod plugins/go.mod; do
+        test "$(grep -c '^replace github.com/envoyproxy/envoy ' "$go_mod")" -eq 1
+        grep -qxF "replace github.com/envoyproxy/envoy => github.com/envoyproxy/envoy v$envoy_version" "$go_mod"
+        test "$(grep -cxF 'require github.com/envoyproxy/go-control-plane/contrib v1.36.0' "$go_mod")" -eq 1
+    done
 done
 
 ./patch/switch-envoy-go-version.sh 1.32.0
