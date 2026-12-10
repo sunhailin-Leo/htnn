@@ -48,10 +48,13 @@ container=$(docker run -d -p 127.0.0.1::10000 -p 127.0.0.1::9998 "$image")
 admin=$(docker port "$container" 9998/tcp)
 listener=$(docker port "$container" 10000/tcp)
 
-curl --fail --silent --show-error --max-time 3 --retry 15 --retry-connrefused --retry-max-time 30 \
+# Docker can publish the port before Envoy binds it, causing a refused or reset connection.
+echo "Waiting for the Envoy admin endpoint"
+curl --fail --silent --show-error --max-time 3 --retry 15 --retry-all-errors --retry-delay 1 --retry-max-time 30 \
     "http://$admin/ready" >/dev/null
 
 # The Lua filter echoes the request only after the Go plugin has added the configured header.
+echo "Checking the HTTP response from the HTNN demo plugin"
 body='HTNN external Envoy E2E'
 status=$(curl --silent --show-error --max-time 5 --data-binary "$body" \
     --dump-header "$scratch/headers" --output "$scratch/body" --write-out '%{http_code}' "http://$listener/")
