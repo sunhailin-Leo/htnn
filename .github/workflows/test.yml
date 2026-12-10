@@ -7,7 +7,7 @@ on:
     - "site/**"
     - "**/*.md"
   pull_request:
-    branches: [ "main", "release/**" ]
+    branches: [ "main", "dev", "release/**" ]
     paths-ignore:
     - "site/**"
     - "**/*.md"
@@ -132,10 +132,9 @@ jobs:
           echo PROXY_IMAGE=envoyproxy/envoy:contrib-v${FULL_ENVOY_VERSION} >> $GITHUB_ENV
         fi
         if [[ $ENVOY_API_VERSION == dev ]]; then
-          # update this once there are more breaking changes
+          # Keep this in sync with the external envoydev E2E row.
           FULL_ENVOY_VERSION=1.38.0
-          export PROXY_IMAGE=envoyproxy/envoy@sha256:34c15269e0ee344fd90da7cf081124633692454ccf1be70b8078d9d2ba41a27c
-          echo PROXY_IMAGE=$PROXY_IMAGE >> $GITHUB_ENV
+          echo PROXY_IMAGE=envoyproxy/envoy:contrib-v${FULL_ENVOY_VERSION} >> $GITHUB_ENV
           echo BUILD_IMAGE=docker.io/library/golang:1.24-bullseye >> $GITHUB_ENV
         fi
         pushd ..
@@ -464,6 +463,7 @@ jobs:
           ./types-module-test-cover-go1.22/cover.out,
           ./plugins-unit-test-cover-go1.22/cover.out,
           ./plugins-integration-test-cover-go1.22/tests/integration/cover.out,
+          ./plugins-integration-test-cover-go1.25-1.39/tests/integration/cover.out,
           ./plugins-integration-test-cover-go1.25-1.40/tests/integration/cover.out,
           ./controller-test-cover-go1.22/cover.out
         token: ${{ secrets.CODECOV_TOKEN }}
