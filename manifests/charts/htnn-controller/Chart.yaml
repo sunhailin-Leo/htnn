@@ -23,5 +23,5 @@ appVersion: "0.5.0"
 dependencies:
   - name: base
     version: "1.21.3"
-    repository: "https://istio-release.storage.googleapis.com/charts"
+    repository: "https://blob.istio.io/istio-release/charts"
     alias: istio-base

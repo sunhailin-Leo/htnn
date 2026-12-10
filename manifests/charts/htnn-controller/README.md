@@ -35,7 +35,7 @@ helm uninstall htnn-controller -n istio-system
 
 | Repository | Name | Version |
 |------------|------|---------|
-| https://istio-release.storage.googleapis.com/charts | istio-base(base) | 1.21.3 |
+| https://blob.istio.io/istio-release/charts | istio-base(base) | 1.21.3 |
 
 ## Values
 
