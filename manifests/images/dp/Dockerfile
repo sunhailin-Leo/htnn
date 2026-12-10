@@ -50,10 +50,13 @@ _EOF
 RUN apt-get update && apt-get install -y patch --no-install-recommends
 RUN make prebuild
 
-COPY patch/switch-envoy-go-version.sh patch/switch-envoy-go-version.sh
-COPY common.mk common.mk
 # hadolint ignore=DL3003
 RUN ./patch/switch-envoy-go-version.sh 1.29.5 && \
+    go mod download github.com/envoyproxy/envoy@v1.29.5 && \
+    cp -R "$(go env GOMODCACHE)/github.com/envoyproxy/envoy@v1.29.5" /tmp/envoy-sdk && \
+    chmod -R u+w /tmp/envoy-sdk && \
+    patch --forward --batch --fuzz=0 -p1 -d /tmp/envoy-sdk < patch/envoy/1.29.5/fix-go-http-callback-race.patch && \
+    go work edit -replace github.com/envoyproxy/envoy=/tmp/envoy-sdk && \
     cd plugins/ && \
     ENVOY_API_VERSION=1.29 make build-so-local
 
