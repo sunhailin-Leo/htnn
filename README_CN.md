@@ -100,7 +100,7 @@ CI 在多个 Go 和 Envoy 版本组合上运行测试：
 - **Envoy 版本**：1.29、1.31、1.32、1.35、1.36、1.37、1.38、1.39、1.40、dev
 - 不兼容的组合（如 Go 1.22 + Envoy 1.37）会自动排除。
 
-`e2e-test` 使用内置 Istio 1.21.3 数据面验证 Kubernetes 和 Helm 部署。`external-envoy-e2e` 构建 HTNN 共享库，在 Envoy contrib 中加载 `etc/demo.yaml`，并通过真实 HTTP 请求验证插件写入的响应头及响应体。外部矩阵为每个受支持的 Envoy minor 固定一组 SDK 与运行时版本，并额外覆盖 dev 快照。
+`e2e-test` 使用内置 Istio 1.21.3 数据面验证 Kubernetes 和 Helm 部署。`external-envoy-e2e` 构建 HTNN 共享库，在 Envoy contrib 中加载 `etc/demo.yaml`，并通过真实 HTTP 请求验证插件写入的响应头及响应体。外部矩阵为每个受支持的 Envoy minor 固定一组 SDK 与运行时版本。`dev` 任务使用固定的 Envoy 1.38.0 SDK 和运行时，验证 `envoydev` 构建标签。
 
 在仓库根目录运行外部 Envoy 1.40.2 E2E：
 

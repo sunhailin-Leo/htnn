@@ -603,7 +603,6 @@ jobs:
           - envoy: dev
             sdk: '1.38.0'
             builder: golang:1.24-bullseye
-            runtime: envoyproxy/envoy@sha256:34c15269e0ee344fd90da7cf081124633692454ccf1be70b8078d9d2ba41a27c
     steps:
     - uses: actions/checkout@v4
 

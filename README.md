@@ -100,7 +100,7 @@ The CI runs tests across multiple Go and Envoy version combinations:
 - **Envoy versions**: 1.29, 1.31, 1.32, 1.35, 1.36, 1.37, 1.38, 1.39, 1.40, dev
 - Incompatible combinations (e.g., Go 1.22 + Envoy 1.37) are automatically excluded.
 
-The `e2e-test` jobs run the Kubernetes and Helm deployment suite with the bundled Istio 1.21.3 data plane. The `external-envoy-e2e` jobs build the HTNN shared library, load `etc/demo.yaml` in Envoy contrib, and verify the plugin header and body in a real HTTP response. The external matrix pins one SDK and runtime pair per supported Envoy minor, plus the dev snapshot.
+The `e2e-test` jobs run the Kubernetes and Helm deployment suite with the bundled Istio 1.21.3 data plane. The `external-envoy-e2e` jobs build the HTNN shared library, load `etc/demo.yaml` in Envoy contrib, and verify the plugin header and body in a real HTTP response. The external matrix pins one SDK and runtime pair per supported Envoy minor. The `dev` row tests the `envoydev` build tag with the fixed Envoy 1.38.0 SDK and runtime.
 
 To run the external Envoy 1.40.2 test from the repository root:
 

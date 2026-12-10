@@ -39,7 +39,7 @@ docker build --file e2e/external/Dockerfile --iidfile "$scratch/image" \
 image=$(cat "$scratch/image")
 envoy_version=$(docker run --rm --entrypoint envoy "$image" --version)
 printf '%s\n' "$envoy_version"
-if [[ $ENVOY_API_VERSION != dev && $envoy_version != */"$ENVOY_SDK_VERSION"/* &&
+if [[ $envoy_version != */"$ENVOY_SDK_VERSION"/* &&
     $envoy_version != */"$ENVOY_SDK_VERSION"-contrib/* ]]; then
     echo "Expected the Envoy runtime to match SDK $ENVOY_SDK_VERSION" >&2
     exit 1
