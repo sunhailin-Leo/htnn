@@ -52,11 +52,7 @@ RUN make prebuild
 
 # hadolint ignore=DL3003
 RUN ./patch/switch-envoy-go-version.sh 1.29.5 && \
-    go mod download github.com/envoyproxy/envoy@v1.29.5 && \
-    cp -R "$(go env GOMODCACHE)/github.com/envoyproxy/envoy@v1.29.5" /tmp/envoy-sdk && \
-    chmod -R u+w /tmp/envoy-sdk && \
-    patch --forward --batch --fuzz=0 -p1 -d /tmp/envoy-sdk < patch/envoy/1.29.5/fix-go-http-callback-race.patch && \
-    go work edit -replace github.com/envoyproxy/envoy=/tmp/envoy-sdk && \
+    bash patch/backport-envoy-go-callback-race.sh && \
     cd plugins/ && \
     ENVOY_API_VERSION=1.29 make build-so-local
 

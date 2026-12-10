@@ -36,7 +36,7 @@ HTNN 通过 build tag 机制支持多个 Envoy 版本。数据面的 Go 代码�
 | 1.39（仅外部数据面） | `envoy1.39` | 1.25 | `v1.39.0` |
 | 1.38 | `envoy1.38` | 1.24.6 | `v1.38.0` |
 | 1.37 | `envoy1.37` | 1.24.6 | `v1.37.2` |
-| 1.36 | `envoy1.36` | 1.22 | `v1.36.6` |
+| 1.36 | `envoy1.36` | 1.23 | `v1.36.6` |
 | 1.35 | `envoy1.35` | 1.22 | `v1.35.3` |
 | 1.32（默认） | _（无需 tag）_ | 1.22 | `v1.32.0`（go.mod 中已包含） |
 | 1.31 | `envoy1.31` | 1.22 | `v1.31.x` |
@@ -87,7 +87,8 @@ ENVOY_API_VERSION=1.40 make -C api unit-test
 
 ### Go 版本要求
 
-- **Envoy 1.29 ~ 1.36**：Go 1.22+
+- **Envoy 1.29 ~ 1.35**：Go 1.22+
+- **Envoy 1.36.6**：Go 1.23+
 - **Envoy 1.37 ~ 1.38**：Go 1.24.6+（由 Envoy 的 `go.mod` 强制要求）
 - **Envoy 1.39 ~ 1.40**：Go 1.25+（由 Envoy 的 `go.mod` 强制要求）
 
@@ -95,9 +96,20 @@ ENVOY_API_VERSION=1.40 make -C api unit-test
 
 CI 在多个 Go 和 Envoy 版本组合上运行测试：
 
-- **Go 版本**：1.22、1.23、1.24、1.25
+- **Go 版本**：1.22、1.23、1.24、1.25、1.26、1.27
 - **Envoy 版本**：1.29、1.31、1.32、1.35、1.36、1.37、1.38、1.39、1.40、dev
 - 不兼容的组合（如 Go 1.22 + Envoy 1.37）会自动排除。
+
+`e2e-test` 使用内置 Istio 1.21.3 数据面验证 Kubernetes 和 Helm 部署。`external-envoy-e2e` 构建 HTNN 共享库，在 Envoy contrib 中加载 `etc/demo.yaml`，并通过真实 HTTP 请求验证插件写入的响应头及响应体。外部矩阵为每个受支持的 Envoy minor 固定一组 SDK 与运行时版本，并额外覆盖 dev 快照。
+
+在仓库根目录运行外部 Envoy 1.40.2 E2E：
+
+```bash
+docker build -t htnn-go1.25-jammy:local -f tools/Dockerfile.go1.25-jammy .
+ENVOY_API_VERSION=1.40 ENVOY_SDK_VERSION=1.40.2 \
+  BUILD_IMAGE=htnn-go1.25-jammy:local PROXY_IMAGE=envoyproxy/envoy:contrib-v1.40.2 \
+  bash e2e/external/run.sh
+```
 
 ### 如何支持未来的 Envoy 新版本
 
@@ -114,7 +126,7 @@ CI 在多个 Go 和 Envoy 版本组合上运行测试：
 
 3. **更新脚本和 CI**：
     - `patch/switch-envoy-go-version.sh`：将发布版本加入支持列表
-    - `.github/workflows/test.yml`：将版本加入 Envoy 矩阵，并配置所需 Go builder 和运行时镜像
+    - `.github/workflows/test.yml`：将版本加入集成测试和外部 E2E 矩阵，并配置所需 Go builder 和运行时镜像
 
 4. **更新文档**：
    - `site/content/en/docs/developer-guide/dataplane_support.md`

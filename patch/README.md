@@ -6,7 +6,7 @@ This list documents each patch:
 
 * envoy
   * 1.29.5
-    * fix-go-http-callback-race.patch: Backport [Envoy #32081](https://github.com/envoyproxy/envoy/pull/32081) to the Go SDK used in the Istio data plane image. Envoy can complete a callback before the Go HTTP filter begins waiting for it.
+    * fix-go-http-callback-race.patch: Backport [Envoy #32081](https://github.com/envoyproxy/envoy/pull/32081) to the `v1.29.5` Go SDK used in the Istio data plane image and the external Envoy 1.29 E2E job. Envoy can complete a callback before the Go HTTP filter begins waiting for it.
 * istio
   * 1.21
     * 20240410-htnn-go-mod.patch: Embed HTNN controller into istio. We move the `go.mod`, which may be changed more frequently, to a separate patch.

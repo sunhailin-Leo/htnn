@@ -563,3 +563,58 @@ jobs:
         # upload artifact can be found in https://github.com/mosn/htnn/actions/runs/$id
         name: e2e-test-logs-go${{ matrix.go_version }}
         path: ./e2e/log
+
+  external-envoy-e2e:
+    name: external-envoy-e2e (${{ matrix.envoy }})
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - envoy: '1.29'
+            sdk: '1.29.5'
+            builder: golang:1.22-bullseye
+          - envoy: '1.31'
+            sdk: '1.31.0'
+            builder: golang:1.22-bullseye
+          - envoy: '1.32'
+            sdk: '1.32.0'
+            builder: golang:1.22-bullseye
+          - envoy: '1.35'
+            sdk: '1.35.3'
+            builder: golang:1.22-bullseye
+          - envoy: '1.36'
+            sdk: '1.36.6'
+            builder: golang:1.23-bullseye
+          - envoy: '1.37'
+            sdk: '1.37.2'
+            builder: golang:1.24-bullseye
+          - envoy: '1.38'
+            sdk: '1.38.0'
+            builder: golang:1.24-bullseye
+          - envoy: '1.39'
+            sdk: '1.39.0'
+            builder: htnn-go1.25-jammy:local
+            runtime: envoyproxy/envoy@sha256:bb61b7531b9f53ef497e039166d36f318ed50bf9af889896673b0ac494d08b3a
+          - envoy: '1.40'
+            sdk: '1.40.2'
+            builder: htnn-go1.25-jammy:local
+          - envoy: dev
+            sdk: '1.38.0'
+            builder: golang:1.24-bullseye
+            runtime: envoyproxy/envoy@sha256:34c15269e0ee344fd90da7cf081124633692454ccf1be70b8078d9d2ba41a27c
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Build the Go 1.25 Envoy builder
+      if: ${{ matrix.builder == 'htnn-go1.25-jammy:local' }}
+      run: docker build -t htnn-go1.25-jammy:local -f tools/Dockerfile.go1.25-jammy .
+
+    - name: Build and test HTNN in external Envoy
+      env:
+        ENVOY_API_VERSION: ${{ matrix.envoy }}
+        ENVOY_SDK_VERSION: ${{ matrix.sdk }}
+        BUILD_IMAGE: ${{ matrix.builder }}
+        PROXY_IMAGE: ${{ matrix.runtime || format('envoyproxy/envoy:contrib-v{0}', matrix.sdk) }}
+      run: bash e2e/external/run.sh

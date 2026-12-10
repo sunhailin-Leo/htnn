@@ -36,7 +36,7 @@ HTNN supports multiple Envoy versions through a build tag mechanism. The data pl
 | 1.39 (external data plane only) | `envoy1.39` | 1.25 | `v1.39.0` |
 | 1.38          | `envoy1.38` | 1.24.6 | `v1.38.0` |
 | 1.37          | `envoy1.37` | 1.24.6 | `v1.37.2` |
-| 1.36          | `envoy1.36` | 1.22   | `v1.36.6` |
+| 1.36          | `envoy1.36` | 1.23   | `v1.36.6` |
 | 1.35          | `envoy1.35` | 1.22   | `v1.35.3` |
 | 1.32 (default)| _(none)_   | 1.22   | `v1.32.0` (already in go.mod) |
 | 1.31          | `envoy1.31` | 1.22   | `v1.31.x` |
@@ -87,7 +87,8 @@ ENVOY_API_VERSION=1.40 make -C api unit-test
 
 ### Go Version Requirements
 
-- **Envoy 1.29 ~ 1.36**: Go 1.22+
+- **Envoy 1.29 ~ 1.35**: Go 1.22+
+- **Envoy 1.36.6**: Go 1.23+
 - **Envoy 1.37 ~ 1.38**: Go 1.24.6+ (enforced by Envoy's `go.mod`)
 - **Envoy 1.39 ~ 1.40**: Go 1.25+ (enforced by Envoy's `go.mod`)
 
@@ -95,9 +96,20 @@ ENVOY_API_VERSION=1.40 make -C api unit-test
 
 The CI runs tests across multiple Go and Envoy version combinations:
 
-- **Go versions**: 1.22, 1.23, 1.24, 1.25
+- **Go versions**: 1.22, 1.23, 1.24, 1.25, 1.26, 1.27
 - **Envoy versions**: 1.29, 1.31, 1.32, 1.35, 1.36, 1.37, 1.38, 1.39, 1.40, dev
 - Incompatible combinations (e.g., Go 1.22 + Envoy 1.37) are automatically excluded.
+
+The `e2e-test` jobs run the Kubernetes and Helm deployment suite with the bundled Istio 1.21.3 data plane. The `external-envoy-e2e` jobs build the HTNN shared library, load `etc/demo.yaml` in Envoy contrib, and verify the plugin header and body in a real HTTP response. The external matrix pins one SDK and runtime pair per supported Envoy minor, plus the dev snapshot.
+
+To run the external Envoy 1.40.2 test from the repository root:
+
+```bash
+docker build -t htnn-go1.25-jammy:local -f tools/Dockerfile.go1.25-jammy .
+ENVOY_API_VERSION=1.40 ENVOY_SDK_VERSION=1.40.2 \
+  BUILD_IMAGE=htnn-go1.25-jammy:local PROXY_IMAGE=envoyproxy/envoy:contrib-v1.40.2 \
+  bash e2e/external/run.sh
+```
 
 ### Adding Support for Future Envoy Versions
 
@@ -114,7 +126,7 @@ When a new Envoy version is released:
 
 3. **Update scripts and CI**:
     - `patch/switch-envoy-go-version.sh`: add the released version to the supported version list
-    - `.github/workflows/test.yml`: add the version to the Envoy matrix with its required Go builder and runtime image
+    - `.github/workflows/test.yml`: add the version to the integration and external E2E matrices with its required Go builder and runtime image
 
 4. **Update documentation**:
    - `site/content/en/docs/developer-guide/dataplane_support.md`
