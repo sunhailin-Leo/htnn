@@ -51,6 +51,7 @@ func TestOIDC(t *testing.T) {
 	defer dp.Stop()
 
 	helper.WaitServiceUp(t, ":4444", "hydra")
+	prepareHydraJWKS(t)
 
 	redirectURL := fmt.Sprintf("http://127.0.0.1:%d/echo", dp.Port())
 	hydraCmd := "hydra create client --response-type code,id_token " +
@@ -226,6 +227,24 @@ func TestOIDC(t *testing.T) {
 	sub, ok := userInfo["sub"]
 	require.True(t, ok, "userinfo json should contain 'sub' field")
 	require.NotEmpty(t, sub, "'sub' field should not be empty")
+}
+
+func prepareHydraJWKS(t *testing.T) {
+	t.Helper()
+
+	// Hydra generates and persists missing key sets on the first JWKS request.
+	// Complete that fixture initialization before testing the plugin's HTTP timeout.
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Get("http://127.0.0.1:4444/.well-known/jwks.json")
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	var jwks struct {
+		Keys []json.RawMessage `json:"keys"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&jwks))
+	require.NotEmpty(t, jwks.Keys, "Hydra must publish verification keys before the OIDC flow")
 }
 
 func submitLoginForm(client *http.Client, loginURL, csrfToken, challenge string) (*http.Response, error) {
