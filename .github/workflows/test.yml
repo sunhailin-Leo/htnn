@@ -178,7 +178,7 @@ jobs:
       with:
         # upload artifact can be found in https://github.com/mosn/htnn/actions/runs/$id
         name: api-module-test-logs-go${{ matrix.go_version }}-${{ matrix.envoy_version }}
-        path: ./test-envoy
+        path: api/tests/integration/test-envoy
 
     - name: Generate coverage
       if: always()
@@ -281,6 +281,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        envoy_version: ['1.32']
         go_version:
           - '1.22'
           - '1.23'
@@ -363,7 +364,7 @@ jobs:
       with:
         # upload artifact can be found in https://github.com/mosn/htnn/actions/runs/$id
         name: plugins-integration-test-logs-go${{ matrix.go_version }}${{ matrix.artifact_suffix || '' }}
-        path: ./test-envoy
+        path: plugins/tests/integration/test-envoy
     - name: Generate coverage
       if: always()
       run: |
