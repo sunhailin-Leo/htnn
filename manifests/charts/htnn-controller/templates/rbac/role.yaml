@@ -8,109 +8,9 @@ rules:
   - htnn.mosn.io
   resources:
   - consumers
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
-- apiGroups:
-  - htnn.mosn.io
-  resources:
-  - consumers/finalizers
-  verbs:
-  - update
-- apiGroups:
-  - htnn.mosn.io
-  resources:
-  - consumers/status
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - htnn.mosn.io
-  resources:
   - dynamicconfigs
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
-- apiGroups:
-  - htnn.mosn.io
-  resources:
-  - dynamicconfigs/finalizers
-  verbs:
-  - update
-- apiGroups:
-  - htnn.mosn.io
-  resources:
-  - dynamicconfigs/status
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - htnn.mosn.io
-  resources:
   - filterpolicies
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
-- apiGroups:
-  - htnn.mosn.io
-  resources:
-  - filterpolicies/finalizers
-  verbs:
-  - update
-- apiGroups:
-  - htnn.mosn.io
-  resources:
-  - filterpolicies/status
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - htnn.mosn.io
-  resources:
   - httpfilterpolicies
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
-- apiGroups:
-  - htnn.mosn.io
-  resources:
-  - httpfilterpolicies/finalizers
-  verbs:
-  - update
-- apiGroups:
-  - htnn.mosn.io
-  resources:
-  - httpfilterpolicies/status
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - htnn.mosn.io
-  resources:
   - serviceregistries
   verbs:
   - create
@@ -123,12 +23,20 @@ rules:
 - apiGroups:
   - htnn.mosn.io
   resources:
+  - consumers/finalizers
+  - dynamicconfigs/finalizers
+  - filterpolicies/finalizers
+  - httpfilterpolicies/finalizers
   - serviceregistries/finalizers
   verbs:
   - update
 - apiGroups:
   - htnn.mosn.io
   resources:
+  - consumers/status
+  - dynamicconfigs/status
+  - filterpolicies/status
+  - httpfilterpolicies/status
   - serviceregistries/status
   verbs:
   - get
