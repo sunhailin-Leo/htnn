@@ -39,7 +39,11 @@ import (
 )
 
 func TestOIDC(t *testing.T) {
-	dp, err := dataplane.StartDataPlane(t, &dataplane.Option{})
+	// OIDC callback URLs contain authorization codes and state.
+	bootstrap := dataplane.Bootstrap().SetAccessLogFormat(
+		"[%START_TIME%] %REQ(:METHOD)% status=%RESPONSE_CODE% flags=%RESPONSE_FLAGS% duration_ms=%DURATION%",
+	)
+	dp, err := dataplane.StartDataPlane(t, &dataplane.Option{Bootstrap: bootstrap})
 	if err != nil {
 		t.Fatalf("failed to start data plane: %v", err)
 		return
