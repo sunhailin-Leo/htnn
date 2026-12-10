@@ -24,6 +24,7 @@ import (
 	. "github.com/onsi/gomega"
 	istioapi "istio.io/api/networking/v1alpha3"
 	istiov1a3 "istio.io/client-go/pkg/apis/networking/v1alpha3"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -227,18 +228,17 @@ var _ = Describe("FilterPolicy controller, for route", func() {
 			}
 			Expect(names).To(ConsistOf([]string{"htnn-http-filter", "htnn-h-default.local"}))
 
-			var policies mosniov1.FilterPolicyList
-			Eventually(func() bool {
-				if err := k8sClient.List(ctx, &policies); err != nil {
-					return false
-				}
-				return len(policies.Items) > 0
-			}, timeout, interval).Should(BeTrue())
-
-			policy := policies.Items[0]
-			Expect(len(policy.Status.Conditions) > 0).To(BeTrue())
-			cond := policy.Status.Conditions[0]
-			Expect(cond.Reason).To(Equal(string(gwapiv1a2.PolicyReasonAccepted)))
+			expectPolicyReason := func(reason gwapiv1a2.PolicyConditionReason) {
+				Eventually(func(g Gomega) {
+					var policy mosniov1.FilterPolicy
+					key := client.ObjectKey{Namespace: virtualService.Namespace, Name: "policy"}
+					g.Expect(k8sClient.Get(ctx, key, &policy)).To(Succeed())
+					cond := meta.FindStatusCondition(policy.Status.Conditions, string(gwapiv1a2.PolicyConditionAccepted))
+					g.Expect(cond).NotTo(BeNil())
+					g.Expect(cond.Reason).To(Equal(string(reason)))
+				}, timeout, interval).Should(Succeed())
+			}
+			expectPolicyReason(gwapiv1a2.PolicyReasonAccepted)
 
 			host := virtualService.Spec.Hosts[0]
 			virtualService.Spec.Hosts[0] = "no-gateway-match-it.com"
@@ -272,17 +272,7 @@ var _ = Describe("FilterPolicy controller, for route", func() {
 			}, timeout, interval).Should(BeTrue())
 			Expect(envoyfilters.Items[0].Name).To(Equal("htnn-http-filter"))
 
-			Eventually(func() bool {
-				if err := k8sClient.List(ctx, &policies); err != nil {
-					return false
-				}
-				if len(policies.Items) == 0 {
-					return false
-				}
-				policy = policies.Items[0]
-				cond = policy.Status.Conditions[0]
-				return cond.Reason == string(gwapiv1a2.PolicyReasonTargetNotFound)
-			}, timeout, interval).Should(BeTrue())
+			expectPolicyReason(gwapiv1a2.PolicyReasonTargetNotFound)
 		})
 
 		It("deal with virtualservice when the istio gateway changed", func() {
