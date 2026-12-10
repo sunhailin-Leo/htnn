@@ -31,6 +31,7 @@ import (
 	"github.com/gorilla/securecookie"
 	"github.com/stretchr/testify/require"
 
+	"mosn.io/htnn/api/pkg/filtermanager/api"
 	"mosn.io/htnn/api/plugins/tests/integration/controlplane"
 	"mosn.io/htnn/api/plugins/tests/integration/dataplane"
 	"mosn.io/htnn/api/plugins/tests/integration/helper"
@@ -60,15 +61,13 @@ func TestOIDC(t *testing.T) {
 		reason := string(err.(*exec.ExitError).Stderr)
 		require.NoError(t, err, reason)
 	}
-	t.Logf("hydra output: %s", stdout)
-
 	type hydraOutput struct {
 		ClientID     string `json:"client_id"`
 		ClientSecret string `json:"client_secret"`
 	}
 
 	var hydra hydraOutput
-	json.Unmarshal(stdout, &hydra)
+	require.NoError(t, json.Unmarshal(stdout, &hydra))
 
 	cookieEncryptionKey := "0123456789abcdef0123456789abcdef"
 	config := controlplane.NewSinglePluginConfig("oidc", map[string]interface{}{
@@ -173,9 +172,26 @@ func TestOIDC(t *testing.T) {
 
 	// Follow the redirect back to the application (callback URL)
 	callbackRedirectURL := callbackResp.Header.Get("Location")
+	callbackStarted := time.Now()
 	applicationCallbackResp, err := client.Get(callbackRedirectURL)
 	require.NoError(t, err)
-	require.Equal(t, 302, applicationCallbackResp.StatusCode)
+	defer applicationCallbackResp.Body.Close()
+	if applicationCallbackResp.StatusCode != http.StatusFound {
+		body, err := io.ReadAll(io.LimitReader(applicationCallbackResp.Body, 512))
+		require.NoError(t, err)
+		var reply api.DefaultJSONResponse
+		if json.Unmarshal(body, &reply) != nil {
+			reply.Msg = strings.TrimSpace(string(body))
+		}
+		reason := "unrecognized response"
+		switch reply.Msg {
+		case "failed to exchange code to the token", "failed to lookup id token", "bad token",
+			"bad state", "bad nonce", "failed to fetch userinfo", "failed to save token":
+			reason = reply.Msg
+		}
+		require.Equalf(t, http.StatusFound, applicationCallbackResp.StatusCode,
+			"OIDC callback after %s: %s", time.Since(callbackStarted), reason)
+	}
 
 	// verify htnn_oidc_auth_data cookie
 	cookies := applicationCallbackResp.Header["Set-Cookie"]
