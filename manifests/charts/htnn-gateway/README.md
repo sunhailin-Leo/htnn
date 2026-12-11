@@ -47,7 +47,7 @@ helm uninstall htnn-gateway -n istio-system
 
 | Repository | Name | Version |
 |------------|------|---------|
-| https://istio-release.storage.googleapis.com/charts | gateway | 1.21.3 |
+| https://blob.istio.io/istio-release/charts | gateway | 1.21.3 |
 
 ## Values
 

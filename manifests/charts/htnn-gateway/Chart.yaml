@@ -24,4 +24,4 @@ dependencies:
   # istio gateway depends on istiod to inject the image, so we need to install the istiod first.
   - name: gateway
     version: "1.21.3"
-    repository: "https://istio-release.storage.googleapis.com/charts"
+    repository: "https://blob.istio.io/istio-release/charts"

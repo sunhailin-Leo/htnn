@@ -32,10 +32,11 @@ HTNN supports multiple Envoy versions through a build tag mechanism. The data pl
 | Envoy Version | Build Tag | Min Go Version | Envoy SDK (replace in go.mod) |
 |---------------|-----------|----------------|-------------------------------|
 | dev (fixed snapshot) | `envoydev` | 1.24.6 | `v1.38.0` |
+| 1.40 (external data plane only) | `envoy1.40` | 1.25 | `v1.40.2` |
 | 1.39 (external data plane only) | `envoy1.39` | 1.25 | `v1.39.0` |
 | 1.38          | `envoy1.38` | 1.24.6 | `v1.38.0` |
 | 1.37          | `envoy1.37` | 1.24.6 | `v1.37.2` |
-| 1.36          | `envoy1.36` | 1.22   | `v1.36.6` |
+| 1.36          | `envoy1.36` | 1.23   | `v1.36.6` |
 | 1.35          | `envoy1.35` | 1.22   | `v1.35.3` |
 | 1.32 (default)| _(none)_   | 1.22   | `v1.32.0` (already in go.mod) |
 | 1.31          | `envoy1.31` | 1.22   | `v1.31.x` |
@@ -43,29 +44,22 @@ HTNN supports multiple Envoy versions through a build tag mechanism. The data pl
 
 ### For External Users (importing HTNN as a module)
 
-If you are importing `mosn.io/htnn/api` or `mosn.io/htnn/plugins` in your own project:
+Use an HTNN revision that supports the target Envoy version.
 
-#### Step 1: Add replace directive in YOUR project's `go.mod`
+#### Step 1: Set the Envoy SDK in your project's `go.mod`
 
 ```go.mod
-module your-project
+go 1.25.0
 
-go 1.22
-
-require (
-    mosn.io/htnn/api v0.5.0
-    mosn.io/htnn/plugins v0.5.0
-)
-
-// Target Envoy 1.39 - add this line:
-replace github.com/envoyproxy/envoy => github.com/envoyproxy/envoy v1.39.0
+require github.com/envoyproxy/go-control-plane/contrib v1.36.0
+replace github.com/envoyproxy/envoy => github.com/envoyproxy/envoy v1.40.2
 ```
 
 #### Step 2: Compile with the corresponding build tag
 
 ```bash
-# For Envoy 1.39 (requires Go 1.25 and a glibc-compatible builder):
-CGO_ENABLED=1 go build -tags so,envoy1.39 --buildmode=c-shared -o libgolang.so .
+# For Envoy 1.40 (Go 1.25 and a glibc-compatible Linux builder)
+CGO_ENABLED=1 go build -tags so,envoy1.40 --buildmode=c-shared -o libgolang.so .
 
 # For default version (1.32), no extra tag needed:
 CGO_ENABLED=1 go build -tags so --buildmode=c-shared -o libgolang.so .
@@ -80,30 +74,42 @@ If you are developing HTNN itself, use the convenience script:
 
 ```bash
 # Switch SDK version (updates the Envoy replace in api/go.mod and plugins/go.mod)
-./patch/switch-envoy-go-version.sh 1.39.0
+./patch/switch-envoy-go-version.sh 1.40.2
 
-# Build shared library
-cd plugins && ENVOY_API_VERSION=1.39 make build-so-local
+# Build the shared library in a Linux environment with compatible glibc
+ENVOY_API_VERSION=1.40 make -C plugins build-so-local
 
 # Run tests
-cd api && ENVOY_API_VERSION=1.39 make unit-test
+ENVOY_API_VERSION=1.40 make -C api unit-test
 ```
 
 > **Note**: `switch-envoy-go-version.sh` is only for use within the HTNN repo. It changes `api/go.mod` and `plugins/go.mod`; use it from a clean worktree. External users should directly edit their own `go.mod`.
 
 ### Go Version Requirements
 
-- **Envoy 1.29 ~ 1.36**: Go 1.22+
+- **Envoy 1.29 ~ 1.35**: Go 1.22+
+- **Envoy 1.36.6**: Go 1.23+
 - **Envoy 1.37 ~ 1.38**: Go 1.24.6+ (enforced by Envoy's `go.mod`)
-- **Envoy 1.39**: Go 1.25+ (enforced by Envoy's `go.mod`)
+- **Envoy 1.39 ~ 1.40**: Go 1.25+ (enforced by Envoy's `go.mod`)
 
 ### CI Test Matrix
 
 The CI runs tests across multiple Go and Envoy version combinations:
 
-- **Go versions**: 1.22, 1.23, 1.24, 1.25
-- **Envoy versions**: 1.29, 1.31, 1.32, 1.35, 1.36, 1.37, 1.38, 1.39, dev
+- **Go versions**: 1.22, 1.23, 1.24, 1.25, 1.26, 1.27
+- **Envoy versions**: 1.29, 1.31, 1.32, 1.35, 1.36, 1.37, 1.38, 1.39, 1.40, dev
 - Incompatible combinations (e.g., Go 1.22 + Envoy 1.37) are automatically excluded.
+
+The `e2e-test` jobs run the Kubernetes and Helm deployment suite with the bundled Istio 1.21.3 data plane. The `external-envoy-e2e` jobs build the HTNN shared library, load `etc/demo.yaml` in Envoy contrib, and verify the plugin header and body in a real HTTP response. The external matrix pins one SDK and runtime pair per supported Envoy minor. The `dev` row tests the `envoydev` build tag with the fixed Envoy 1.38.0 SDK and runtime.
+
+To run the external Envoy 1.40.2 test from the repository root:
+
+```bash
+docker build -t htnn-go1.25-jammy:local -f tools/Dockerfile.go1.25-jammy .
+ENVOY_API_VERSION=1.40 ENVOY_SDK_VERSION=1.40.2 \
+  BUILD_IMAGE=htnn-go1.25-jammy:local PROXY_IMAGE=envoyproxy/envoy:contrib-v1.40.2 \
+  bash e2e/external/run.sh
+```
 
 ### Adding Support for Future Envoy Versions
 
@@ -120,7 +126,7 @@ When a new Envoy version is released:
 
 3. **Update scripts and CI**:
     - `patch/switch-envoy-go-version.sh`: add the released version to the supported version list
-    - `.github/workflows/test.yml`: add the version to the Envoy matrix with its required Go builder and runtime image
+    - `.github/workflows/test.yml`: add the version to the integration and external E2E matrices with its required Go builder and runtime image
 
 4. **Update documentation**:
    - `site/content/en/docs/developer-guide/dataplane_support.md`
@@ -133,6 +139,7 @@ When a new Envoy version is released:
 
 - The **default version** in `go.mod` remains **1.32**. Users targeting other versions must use `replace` + build tags.
 - Envoy 1.35 ~ 1.39 share the **same Go SDK API** (confirmed by file-level comparison). They use a common code path.
+- Envoy 1.40 uses the existing Go SDK compatibility layer for external data planes. CI pairs SDK `v1.40.2` with `envoyproxy/envoy:contrib-v1.40.2` and a Go 1.25 builder on Ubuntu 22.04. Use matching SDK and runtime patch versions.
 - Envoy 1.39 support applies only to an externally managed `envoyproxy/envoy:contrib-v1.39.0` data plane and a shared library built with Go 1.25 in a glibc-compatible environment. The default Istio 1.21.3 data plane image, Helm charts, and controller are not upgraded or validated for Envoy 1.39.
 - To diagnose an external 1.39 build, verify the Go version, Envoy SDK replace, `envoy1.39` tag, target architecture, builder glibc version, and Envoy startup logs together. The SDK and runtime image must use the same Envoy patch version.
 - Running a newer-Envoy-only interface on an older Envoy will trigger the compatibility layer, which logs an error and returns a null value.

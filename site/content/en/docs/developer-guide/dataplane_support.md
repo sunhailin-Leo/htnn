@@ -32,9 +32,10 @@ By default, HTNN data plane code targets Envoy 1.32. Build tags select a shared 
 |-----------|-------------------------------------|----------------|
 | dev       | envoydev                            | 1.24.6         |
 | 1.39 (external only) | envoy1.39                 | 1.25           |
+| 1.40 (external only) | envoy1.40                 | 1.25           |
 | 1.38      | envoy1.38                           | 1.24.6         |
 | 1.37      | envoy1.37                           | 1.24.6         |
-| 1.36      | envoy1.36                           | 1.22           |
+| 1.36      | envoy1.36                           | 1.23           |
 | 1.35      | envoy1.35                           | 1.22           |
 | 1.32      | Latest version, no build tag needed | 1.22           |
 | 1.31      | envoy1.31                           | 1.22           |
@@ -67,5 +68,7 @@ CGO_ENABLED=1 go build -tags so,envoy1.39 --buildmode=c-shared ...
 ```
 
 Use the same Envoy patch version for the SDK and `envoyproxy/envoy:contrib-v1.39.0` runtime image. If loading fails, check the Go version, replace directive, build tag, architecture, builder glibc version, and Envoy startup logs.
+
+For an external Envoy 1.40 data plane, use the `envoy1.40` build tag and Go 1.25. The CI target pairs SDK `v1.40.2` with `envoyproxy/envoy:contrib-v1.40.2`. Build the shared library for the runtime architecture in a glibc-compatible Linux environment. From the HTNN repository root, set the SDK version with `./patch/switch-envoy-go-version.sh 1.40.2` and build with `ENVOY_API_VERSION=1.40 make -C plugins build-so-local`.
 
 If an interface that only exists in the latest Envoy is executed on an older Envoy, the compatibility layer provided by this suite will execute an virtual interface, output an error log, and return a null value.

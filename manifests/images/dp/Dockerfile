@@ -50,10 +50,9 @@ _EOF
 RUN apt-get update && apt-get install -y patch --no-install-recommends
 RUN make prebuild
 
-COPY patch/switch-envoy-go-version.sh patch/switch-envoy-go-version.sh
-COPY common.mk common.mk
 # hadolint ignore=DL3003
 RUN ./patch/switch-envoy-go-version.sh 1.29.5 && \
+    bash patch/backport-envoy-go-callback-race.sh && \
     cd plugins/ && \
     ENVOY_API_VERSION=1.29 make build-so-local
 

@@ -31,6 +31,7 @@ import (
 	"github.com/gorilla/securecookie"
 	"github.com/stretchr/testify/require"
 
+	"mosn.io/htnn/api/pkg/filtermanager/api"
 	"mosn.io/htnn/api/plugins/tests/integration/controlplane"
 	"mosn.io/htnn/api/plugins/tests/integration/dataplane"
 	"mosn.io/htnn/api/plugins/tests/integration/helper"
@@ -38,7 +39,11 @@ import (
 )
 
 func TestOIDC(t *testing.T) {
-	dp, err := dataplane.StartDataPlane(t, &dataplane.Option{})
+	// OIDC callback URLs contain authorization codes and state.
+	bootstrap := dataplane.Bootstrap().SetAccessLogFormat(
+		"[%START_TIME%] %REQ(:METHOD)% status=%RESPONSE_CODE% flags=%RESPONSE_FLAGS% duration_ms=%DURATION%",
+	)
+	dp, err := dataplane.StartDataPlane(t, &dataplane.Option{Bootstrap: bootstrap})
 	if err != nil {
 		t.Fatalf("failed to start data plane: %v", err)
 		return
@@ -46,6 +51,7 @@ func TestOIDC(t *testing.T) {
 	defer dp.Stop()
 
 	helper.WaitServiceUp(t, ":4444", "hydra")
+	prepareHydraJWKS(t)
 
 	redirectURL := fmt.Sprintf("http://127.0.0.1:%d/echo", dp.Port())
 	hydraCmd := "hydra create client --response-type code,id_token " +
@@ -60,15 +66,13 @@ func TestOIDC(t *testing.T) {
 		reason := string(err.(*exec.ExitError).Stderr)
 		require.NoError(t, err, reason)
 	}
-	t.Logf("hydra output: %s", stdout)
-
 	type hydraOutput struct {
 		ClientID     string `json:"client_id"`
 		ClientSecret string `json:"client_secret"`
 	}
 
 	var hydra hydraOutput
-	json.Unmarshal(stdout, &hydra)
+	require.NoError(t, json.Unmarshal(stdout, &hydra))
 
 	cookieEncryptionKey := "0123456789abcdef0123456789abcdef"
 	config := controlplane.NewSinglePluginConfig("oidc", map[string]interface{}{
@@ -173,9 +177,26 @@ func TestOIDC(t *testing.T) {
 
 	// Follow the redirect back to the application (callback URL)
 	callbackRedirectURL := callbackResp.Header.Get("Location")
+	callbackStarted := time.Now()
 	applicationCallbackResp, err := client.Get(callbackRedirectURL)
 	require.NoError(t, err)
-	require.Equal(t, 302, applicationCallbackResp.StatusCode)
+	defer applicationCallbackResp.Body.Close()
+	if applicationCallbackResp.StatusCode != http.StatusFound {
+		body, err := io.ReadAll(io.LimitReader(applicationCallbackResp.Body, 512))
+		require.NoError(t, err)
+		var reply api.DefaultJSONResponse
+		if json.Unmarshal(body, &reply) != nil {
+			reply.Msg = strings.TrimSpace(string(body))
+		}
+		reason := "unrecognized response"
+		switch reply.Msg {
+		case "failed to exchange code to the token", "failed to lookup id token", "bad token",
+			"bad state", "bad nonce", "failed to fetch userinfo", "failed to save token":
+			reason = reply.Msg
+		}
+		require.Equalf(t, http.StatusFound, applicationCallbackResp.StatusCode,
+			"OIDC callback after %s: %s", time.Since(callbackStarted), reason)
+	}
 
 	// verify htnn_oidc_auth_data cookie
 	cookies := applicationCallbackResp.Header["Set-Cookie"]
@@ -206,6 +227,24 @@ func TestOIDC(t *testing.T) {
 	sub, ok := userInfo["sub"]
 	require.True(t, ok, "userinfo json should contain 'sub' field")
 	require.NotEmpty(t, sub, "'sub' field should not be empty")
+}
+
+func prepareHydraJWKS(t *testing.T) {
+	t.Helper()
+
+	// Hydra generates and persists missing key sets on the first JWKS request.
+	// Complete that fixture initialization before testing the plugin's HTTP timeout.
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Get("http://127.0.0.1:4444/.well-known/jwks.json")
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	var jwks struct {
+		Keys []json.RawMessage `json:"keys"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&jwks))
+	require.NotEmpty(t, jwks.Keys, "Hydra must publish verification keys before the OIDC flow")
 }
 
 func submitLoginForm(client *http.Client, loginURL, csrfToken, challenge string) (*http.Response, error) {
